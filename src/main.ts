@@ -88,6 +88,7 @@ async function bootstrap(): Promise<void> {
   platform.loadingStop();
   ui.setLoadingProgress(1, 'READY');
   session.startMenuPreview();
+  audio.preloadInBackground();
   ui.showScreen('menu');
 }
 

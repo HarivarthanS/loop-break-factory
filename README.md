@@ -1,10 +1,10 @@
 # LOOP//BREAK — THE FACTORY
 
-Atmospheric 3D first-person industrial exploration mystery game built with Three.js, TypeScript, WebGL, and procedural Web Audio API.
+Atmospheric 3D first-person industrial exploration mystery game built with Three.js, TypeScript, WebGL, Web Audio API, and VoiceStudio-generated voice acting & industrial SFX.
 
 ## Overview
 
-You awaken on an elevated catwalk inside **Sub-Level 09** with no memory of how you arrived, why the machinery is still cycling, or where the workers went. Explore five interconnected departments, uncover documents and audio logs, solve environmental & circuit puzzles, and discover the truth behind **Project ITERATION** and **Subject 00**.
+You awaken on an elevated catwalk inside **Sub-Level 09** with no memory of how you arrived, why the machinery is still cycling, or where the workers went. Explore five interconnected departments, uncover documents and voiced audio logs, solve environmental & circuit puzzles, and discover the truth behind **Project ITERATION** and **Subject 00**.
 
 ## Sectors & Progression
 
@@ -31,6 +31,7 @@ You awaken on an elevated catwalk inside **Sub-Level 09** with no memory of how 
 ```bash
 npm install
 npm run generate-assets   # Generates compact industrial .glb models
+/home/antigravity/VoiceStudio/.venv/bin/python scripts/generate-voicestudio-audio.py  # Synthesizes & masters VoiceStudio voices/SFX
 npm run dev               # Local dev server
 npm test                  # Vitest suite (navigation, puzzles, Factory Memory, storage/platform)
 npm run build             # Type-check, build dist/, and report bundle size
@@ -40,4 +41,4 @@ npm run build             # Type-check, build dist/, and report bundle size
 
 - **100% Standalone & Offline:** Core gameplay runs completely independently with zero mandatory server or SDK dependency (`StandaloneAdapter`).
 - **Optional Full Launch Integration:** `PlatformAdapter` automatically bridges to `window.CrazyGames.SDK` if present without polluting core gameplay.
-- **Initial Download Budget:** Production `dist/` measures **0.757 MB raw / 0.189 MB gzipped** (under 20 MB CrazyGames limit).
+- **Initial Download Budget:** Production `dist/` measures **1.533 MB raw / 0.925 MB gzipped / 0.881 MB brotli** (well under 20 MB CrazyGames limit).

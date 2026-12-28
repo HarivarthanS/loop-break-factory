@@ -1,5 +1,5 @@
 import { AssetManager } from '../engine/AssetManager';
-import { AudioEngine } from '../engine/AudioEngine';
+import { AudioEngine, VoiceAssetId } from '../engine/AudioEngine';
 import { FirstPersonCamera } from '../engine/FirstPersonCamera';
 import { FirstPersonController } from '../engine/FirstPersonController';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
@@ -59,6 +59,7 @@ export class FactorySession {
   private rafId: number | null = null;
 
   private lastSector: SectorId = 'sector1';
+  private announcedSectors = new Set<SectorId>();
   private activePrompt: string | null = null;
   private toast: string | null = null;
   private toastTimer = 0;
@@ -94,6 +95,19 @@ export class FactorySession {
     this.input.setSensitivity(s.joystickSensitivity);
   }
 
+  private announceSector(sector: SectorId, force = false): void {
+    if (!force && this.announcedSectors.has(sector)) return;
+    this.announcedSectors.add(sector);
+    const voiceMap: Record<SectorId, VoiceAssetId> = {
+      sector1: 'pa_wakeup',
+      sector2: 'pa_sector2',
+      sector3: 'pa_sector3',
+      sector4: 'pa_sector4',
+      sector5: 'pa_sector5',
+    };
+    this.audio.playVoiceLine(voiceMap[sector], true);
+  }
+
   public startMenuPreview(): void {
     this.running = false;
     this.paused = false;
@@ -108,6 +122,7 @@ export class FactorySession {
     if (newGame) {
       this.storage.resetStory();
       this.logic = new FactoryPuzzleLogic(this.storage.getFactoryState());
+      this.announcedSectors.clear();
     } else {
       this.logic = new FactoryPuzzleLogic(this.storage.getFactoryState());
     }
@@ -120,7 +135,9 @@ export class FactorySession {
     this.paused = false;
     this.modalOpen = false;
     this.input.setEnabled(true);
+    this.audio.unlockFromGesture();
     this.audio.setSectorContext(sector, Boolean(this.logic.state.flags.powerGridRestored));
+    this.announceSector(sector, true);
     this.platform.setContext({ sector });
     this.platform.gameplayStart();
     this.showToast(`${SECTOR_INFO[sector].code} // ${SECTOR_INFO[sector].name}`, 2.6);
@@ -136,6 +153,7 @@ export class FactorySession {
     this.lastSector = sector;
     this.storage.setFactoryState(this.logic.state);
     this.audio.setSectorContext(sector, Boolean(this.logic.state.flags.powerGridRestored));
+    this.announceSector(sector, true);
     this.showToast(`TRANSIT: ${SECTOR_INFO[sector].code} // ${SECTOR_INFO[sector].name}`, 2.2);
     this.emitHud(true);
   }
@@ -230,6 +248,7 @@ export class FactorySession {
       this.lastSector = wRes.currentSector;
       this.storage.setFactoryState(this.logic.state);
       this.audio.setSectorContext(wRes.currentSector, Boolean(this.logic.state.flags.powerGridRestored));
+      this.announceSector(wRes.currentSector, false);
       this.platform.setContext({ sector: wRes.currentSector });
       this.showToast(`${SECTOR_INFO[wRes.currentSector].code} // ${SECTOR_INFO[wRes.currentSector].name}`, 2.4);
     }
@@ -275,6 +294,9 @@ export class FactorySession {
       this.emitHud(true);
     } else if (res.type === 'clue') {
       this.audio.playClueFound();
+      if (res.clue.id === 's1_secret_tape') this.audio.playVoiceLine('tape_vance', true);
+      else if (res.clue.id === 's2_mara_audio') this.audio.playVoiceLine('tape_mara', true);
+      else if (res.clue.id === 's3_obs_clue') this.audio.playVoiceLine('echo_418', true);
       this.haptic(16);
       this.setModalOpen(true);
       this.callbacks.onClueModal(res.clue);
@@ -317,6 +339,13 @@ export class FactorySession {
     }
   }
 
+  public playAudioCue(kind: 'power' | 'door' | 'locked' | 'chime'): void {
+    if (kind === 'power') this.audio.playPowerSwitch();
+    else if (kind === 'door') this.audio.playDoorHydraulic();
+    else if (kind === 'locked') this.audio.playLockedBuzz();
+    else this.audio.playInteractChime();
+  }
+
   public setModalOpen(open: boolean): void {
     this.modalOpen = open;
     this.input.setEnabled(!open && !this.paused && this.running);
@@ -343,6 +372,7 @@ export class FactorySession {
     this.running = false;
     this.paused = false;
     this.modalOpen = false;
+    this.audio.stopVoiceLine();
     this.platform.gameplayStop();
     this.platform.clearContext();
     this.startMenuPreview();

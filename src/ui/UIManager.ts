@@ -439,8 +439,10 @@ export class UIManager {
           if (res.ok) {
             this.modalKeypad.classList.remove('active');
             this.session.setModalOpen(false);
+            this.session.playAudioCue('door');
             this.session.showToast(res.message, 2.8);
           } else {
+            this.session.playAudioCue('locked');
             this.root.querySelector('#kp-msg')!.textContent = res.message;
             this.keypadBuffer = '';
           }
@@ -625,6 +627,7 @@ export class UIManager {
           const res = this.session!.logic.toggleCircuitBreaker(idx);
           this.storage.setFactoryState(this.session!.logic.state);
           render();
+          this.session!.playAudioCue(res.balanced ? 'power' : 'chime');
           if (res.balanced) {
             this.session!.showToast('120 MW GRID RESTORED — SECTOR 03 UNLOCKED', 2.8);
           }

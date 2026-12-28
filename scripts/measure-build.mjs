@@ -41,7 +41,13 @@ const rows = files.map((file) => {
   if (rel.endsWith('.js')) {
     jsRaw += buf.length;
     jsGzip += gz.length;
-  } else if (rel.startsWith('assets/models/') || rel.endsWith('.glb') || rel.endsWith('.ktx2')) {
+  } else if (
+    rel.startsWith('assets/models/') ||
+    rel.startsWith('assets/audio/') ||
+    rel.endsWith('.glb') ||
+    rel.endsWith('.ktx2') ||
+    rel.endsWith('.mp3')
+  ) {
     assetRaw += buf.length;
     assetGzip += gz.length;
   }
@@ -61,12 +67,12 @@ for (const row of rows) {
 console.log('-'.repeat(98));
 console.log(`1. Total Compressed Download Size : ${(totalGzip / (1024 * 1024)).toFixed(3)} MB (Gzip) | ${(totalBrotli / (1024 * 1024)).toFixed(3)} MB (Brotli) | ${(totalRaw / (1024 * 1024)).toFixed(3)} MB (Raw)`);
 console.log(`2. JavaScript Bundle Size         : ${(jsRaw / 1024).toFixed(2)} KB (Raw) | ${(jsGzip / 1024).toFixed(2)} KB (Gzip)`);
-console.log(`3. Total 3D Asset (.glb) Size     : ${(assetRaw / 1024).toFixed(2)} KB (Raw) | ${(assetGzip / 1024).toFixed(2)} KB (Gzip)`);
+console.log(`3. Total Asset (.glb/.mp3) Size   : ${(assetRaw / 1024).toFixed(2)} KB (Raw) | ${(assetGzip / 1024).toFixed(2)} KB (Gzip)`);
 console.log('4. Five Largest Individual Assets :');
 for (const top of rows.slice(0, 5)) {
   console.log(`   - ${top.rel}: ${(top.raw / 1024).toFixed(2)} KB raw (${(top.gzip / 1024).toFixed(2)} KB gzip)`);
 }
-console.log('5. Progressive / Procedural Assets: 4 .glb models loaded async with progress bar; textures & Web Audio synthesized client-side; sectors streamed by zone visibility.');
+console.log('5. Progressive / Procedural Assets: 4 .glb models loaded async; 17 VoiceStudio MP3 voices/SFX preloaded progressively in background; procedural textures & fallback Web Audio.');
 console.log('6. Optimization Notes             : three.js chunk is 614 KB raw (151 KB gzip); further reduction possible via custom Three.js tree-shaking if ever needed.');
 
 if (totalRaw > BUDGET_BYTES) {
