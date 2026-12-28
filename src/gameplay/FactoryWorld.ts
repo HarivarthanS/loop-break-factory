@@ -10,6 +10,7 @@ import {
   WorldDoorDef,
   WorldPlatformDef,
 } from '../types/factory';
+import { MegaStructureBuilder } from './MegaStructureBuilder';
 import {
   SECTOR_INFO,
   WORLD_BOXES,
@@ -52,14 +53,19 @@ interface InteractableRuntime {
 export class FactoryWorld {
   public readonly root = new THREE.Group();
   private sectorGroups = new Map<SectorId, THREE.Group>();
+  private megaStructure = new MegaStructureBuilder();
 
   private boxes: BoxRuntime[] = [];
   private doors: DoorRuntime[] = [];
   private platforms: PlatformRuntime[] = [];
   private interactables: InteractableRuntime[] = [];
 
-  // Animated storytelling props
-  private conveyorCapsules: Array<{ mesh: THREE.Object3D; baseZ: number; offset: number; line: 'A' | 'B' }> = [];
+  // Instanced animated conveyor capsules (1 draw call for 32 capsules across 4 64m lines!)
+  private capsuleBodyInstanced: THREE.InstancedMesh | null = null;
+  private capsuleCapInstanced: THREE.InstancedMesh | null = null;
+  private capsuleSpecs: Array<{ x: number; offset: number; line: 'A' | 'B' | 'C' | 'D' }> = [];
+  private dummy = new THREE.Object3D();
+
   private turbines: THREE.Object3D[] = [];
   private coreRings: THREE.Object3D[] = [];
 
@@ -77,21 +83,27 @@ export class FactoryWorld {
       this.root.add(g);
     }
 
+    // Build instanced mega-architecture (beams, trusses, pipes, cranes, robotic arms, silhouettes)
+    this.megaStructure.build(assets);
+    this.root.add(this.megaStructure.root);
+
     const unitBox = new THREE.BoxGeometry(1, 1, 1);
     this.ownedGeometries.push(unitBox);
 
-    // 1. Structural architecture blocks
+    // 1. Structural floor/wall/platform architecture blocks
     for (const b of WORLD_BOXES) {
       let mat = assets.materials[b.mat];
-      // Repeat floor/wall textures cleanly so large rooms never look stretched
-      if ((b.mat === 'concrete' || b.mat === 'steel' || b.mat === 'cleanroom' || b.mat === 'grate') && (b.size.x > 6 || b.size.z > 6)) {
+      if (
+        (b.mat === 'concrete' || b.mat === 'steel' || b.mat === 'cleanroom' || b.mat === 'grate') &&
+        (b.size.x > 6 || b.size.z > 6)
+      ) {
         const std = (mat as THREE.MeshStandardMaterial).clone();
         if (std.map) {
           const tex = std.map.clone();
           tex.needsUpdate = true;
           tex.repeat.set(
-            Math.max(1, Math.round(Math.max(b.size.x, b.size.y) / 4)),
-            Math.max(1, Math.round(Math.max(b.size.z, b.size.y) / 4))
+            Math.max(1, Math.round(Math.max(b.size.x, b.size.y) / 5)),
+            Math.max(1, Math.round(Math.max(b.size.z, b.size.y) / 5))
           );
           std.map = tex;
         }
@@ -121,7 +133,7 @@ export class FactoryWorld {
       const stripMat = new THREE.MeshStandardMaterial({
         color: 0x111111,
         emissive: accentHex,
-        emissiveIntensity: 1.25,
+        emissiveIntensity: 1.35,
       });
       this.ownedMaterials.push(doorMat, stripMat);
 
@@ -141,6 +153,7 @@ export class FactoryWorld {
       if (d.hasFrame && assets.models) {
         const frame = assets.models.bulkhead.clone(true);
         frame.position.set(d.pos.x, d.pos.y - d.size.y * 0.5, d.pos.z);
+        frame.scale.set(1.22, 1.15, 1.2);
         if (d.frameRotY) frame.rotation.y = d.frameRotY;
         grp.add(frame);
       }
@@ -169,10 +182,10 @@ export class FactoryWorld {
       });
     }
 
-    // 4. Industrial Storytelling Props (Conveyor Capsules, Turbines, Cleanroom Pods, Core Resonator)
+    // 4. Monumental Storytelling Props
     this.buildStoryProps(assets);
 
-    // 5. Interactable Objects
+    // 5. Interactables
     this.buildInteractables(assets);
   }
 
@@ -183,77 +196,89 @@ export class FactoryWorld {
     const s3 = this.sectorGroups.get('sector3')!;
     const s5 = this.sectorGroups.get('sector5')!;
 
-    // Conveyor Chrono-Capsules moving along Line A (-6.2) & Line B (+3.8)
-    const podGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.72, 10);
-    const podCapGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.12, 10);
+    // Sector 01: 32 Instanced Chrono-Capsules across 4 64m-long assembly lines
+    const podGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.82, 10);
+    const podCapGeo = new THREE.CylinderGeometry(0.39, 0.39, 0.14, 10);
     this.ownedGeometries.push(podGeo, podCapGeo);
 
-    for (const line of ['A', 'B'] as const) {
-      const x = line === 'A' ? -6.2 : 3.8;
-      for (let i = 0; i < 4; i++) {
-        const g = new THREE.Group();
-        const body = new THREE.Mesh(podGeo, assets.materials.steel);
-        const cap = new THREE.Mesh(podCapGeo, assets.materials.cyanGlow);
-        cap.position.y = 0.38;
-        g.add(body, cap);
-        g.position.set(x, 1.32, -3 - i * 4.5);
-        s1.add(g);
-        this.conveyorCapsules.push({ mesh: g, baseZ: -3, offset: i * 4.5, line });
+    const lines: Array<{ line: 'A' | 'B' | 'C' | 'D'; x: number }> = [
+      { line: 'C', x: -20.0 },
+      { line: 'A', x: -10.0 },
+      { line: 'B', x: 6.0 },
+      { line: 'D', x: 16.0 },
+    ];
+    for (const l of lines) {
+      for (let i = 0; i < 8; i++) {
+        this.capsuleSpecs.push({ x: l.x, offset: i * 8.0, line: l.line });
       }
     }
+    this.capsuleBodyInstanced = new THREE.InstancedMesh(podGeo, assets.materials.steel, this.capsuleSpecs.length);
+    this.capsuleCapInstanced = new THREE.InstancedMesh(podCapGeo, assets.materials.cyanGlow, this.capsuleSpecs.length);
+    this.capsuleBodyInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.capsuleCapInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.capsuleBodyInstanced.frustumCulled = false;
+    this.capsuleCapInstanced.frustumCulled = false;
+    s1.add(this.capsuleBodyInstanced, this.capsuleCapInstanced);
 
-    // Sector 02: 3 Towering Turbines
-    for (const z of [-38, -48, -58]) {
+    // Sector 02: 4 Colossal 3.2x-scaled Turbo-Generators in Turbine Hall
+    for (const z of [-122, -142, -162, -182]) {
       const turb = models.turbine.clone(true);
-      turb.position.set(-9.5, 0, z);
-      turb.scale.setScalar(1.35);
+      turb.position.set(-22, 0, z);
+      turb.scale.setScalar(3.2);
       s2.add(turb);
       const rotor = turb.getObjectByName('TurbineRotor') ?? turb;
       this.turbines.push(rotor);
     }
 
-    // Sector 03: Cleanroom Containment Capsules inside observation bays
-    for (const x of [-14.2, 14.2]) {
-      for (const z of [-82, -89, -96]) {
-        const pod = models.capsule.clone(true);
-        pod.position.set(x, 0, z);
-        s3.add(pod);
+    // Sector 03: Double-tier Cleanroom Containment Capsule Galleries (18 pods!)
+    for (const x of [-28, 28]) {
+      for (const y of [0, 5.7]) {
+        for (const z of [-220, -230, -240, -250, -260]) {
+          const pod = models.capsule.clone(true);
+          pod.position.set(x, y, z);
+          pod.scale.setScalar(1.15);
+          s3.add(pod);
+        }
       }
     }
 
-    // Final Sector: Core Resonator + 6 Crew Stasis Pods in circular array
-    const ringGeo = new THREE.TorusGeometry(2.6, 0.14, 10, 32);
-    const coreColGeo = new THREE.CylinderGeometry(0.95, 0.95, 9.5, 16);
+    // Final Sector: 32m-tall Core Resonator Tower + 6 Giant Spinning Rings + 12 Crew Stasis Pods
+    const ringGeo = new THREE.TorusGeometry(6.8, 0.28, 10, 36);
+    const coreColGeo = new THREE.CylinderGeometry(2.2, 2.2, 34, 18);
     this.ownedGeometries.push(ringGeo, coreColGeo);
 
     const coreCol = new THREE.Mesh(coreColGeo, assets.materials.cyanGlow);
-    coreCol.position.set(0, 1.2, -181);
+    coreCol.position.set(0, 5.0, -416);
     s5.add(coreCol);
 
-    for (let i = 0; i < 3; i++) {
-      const ring = new THREE.Mesh(ringGeo, i === 1 ? assets.materials.amberGlow : assets.materials.cyanGlow);
-      ring.position.set(0, -0.5 + i * 2.1, -181);
-      ring.rotation.x = Math.PI / 2 + (i - 1) * 0.28;
+    for (let i = 0; i < 5; i++) {
+      const ring = new THREE.Mesh(
+        ringGeo,
+        i % 2 === 1 ? assets.materials.amberGlow : assets.materials.cyanGlow
+      );
+      ring.position.set(0, -6.0 + i * 5.8, -416);
+      ring.rotation.x = Math.PI / 2 + (i - 2) * 0.22;
       s5.add(ring);
       this.coreRings.push(ring);
     }
 
-    for (let i = 0; i < 6; i++) {
-      const angle = (i / 6) * Math.PI * 2;
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2;
       const pod = models.capsule.clone(true);
-      pod.position.set(Math.cos(angle) * 9.0, -4.0, -181 + Math.sin(angle) * 9.0);
-      pod.lookAt(0, -4.0, -181);
+      pod.position.set(Math.cos(angle) * 20.0, -12.0, -416 + Math.sin(angle) * 20.0);
+      pod.scale.setScalar(1.3);
+      pod.lookAt(0, -12.0, -416);
       s5.add(pod);
     }
   }
 
   private buildInteractables(assets: AssetManager): void {
     const models = assets.models!;
-    const paperGeo = new THREE.BoxGeometry(0.36, 0.04, 0.48);
-    const cardGeo = new THREE.BoxGeometry(0.24, 0.03, 0.16);
-    const pedGeo = new THREE.CylinderGeometry(0.45, 0.55, 1.05, 10);
-    const crystalGeo = new THREE.OctahedronGeometry(0.24, 0);
-    const leverGeo = new THREE.BoxGeometry(0.28, 1.1, 0.28);
+    const paperGeo = new THREE.BoxGeometry(0.38, 0.04, 0.5);
+    const cardGeo = new THREE.BoxGeometry(0.26, 0.03, 0.18);
+    const pedGeo = new THREE.CylinderGeometry(0.55, 0.65, 1.15, 10);
+    const crystalGeo = new THREE.OctahedronGeometry(0.28, 0);
+    const leverGeo = new THREE.BoxGeometry(0.32, 1.15, 0.32);
     this.ownedGeometries.push(paperGeo, cardGeo, pedGeo, crystalGeo, leverGeo);
 
     for (const def of WORLD_INTERACTABLES) {
@@ -281,43 +306,42 @@ export class FactoryWorld {
         }
       } else if (def.prop === 'pedestal') {
         const ped = new THREE.Mesh(pedGeo, assets.materials.darkSteel);
-        ped.position.y = 0.525;
+        ped.position.y = 0.575;
         glowMat = new THREE.MeshStandardMaterial({
           color: 0x101820,
           emissive: def.accentColor ?? 0x38bdf8,
-          emissiveIntensity: 1.4,
+          emissiveIntensity: 1.5,
         });
         this.ownedMaterials.push(glowMat);
         const crystal = new THREE.Mesh(crystalGeo, glowMat);
-        crystal.position.y = 1.32;
+        crystal.position.y = 1.45;
         group.add(ped, crystal);
       } else if (def.prop === 'lever' || def.prop === 'valve') {
         const stand = new THREE.Mesh(leverGeo, assets.materials.darkSteel);
-        stand.position.y = 0.55;
+        stand.position.y = 0.575;
         glowMat = new THREE.MeshStandardMaterial({
           color: 0x1a140c,
           emissive: def.accentColor ?? 0xf59e0b,
-          emissiveIntensity: 1.4,
+          emissiveIntensity: 1.5,
         });
         this.ownedMaterials.push(glowMat);
         const beacon = new THREE.Mesh(crystalGeo, glowMat);
-        beacon.position.y = 1.28;
+        beacon.position.y = 1.38;
         group.add(stand, beacon);
       } else if (def.prop === 'card' || def.prop === 'tape' || def.prop === 'paper') {
-        // Put on small industrial crate/table at y=0.75 for crisp visibility
-        const table = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.72, 0.65), assets.materials.darkSteel);
-        table.position.y = 0.36;
+        const table = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.74, 0.7), assets.materials.darkSteel);
+        table.position.y = 0.37;
         this.ownedGeometries.push(table.geometry);
 
         glowMat = new THREE.MeshStandardMaterial({
           color: def.prop === 'paper' ? 0xdbe6f2 : 0x182532,
           emissive: def.accentColor ?? (def.prop === 'paper' ? 0x263442 : 0x38bdf8),
-          emissiveIntensity: def.prop === 'paper' ? 0.35 : 1.3,
+          emissiveIntensity: def.prop === 'paper' ? 0.38 : 1.4,
         });
         this.ownedMaterials.push(glowMat);
 
         const item = new THREE.Mesh(def.prop === 'paper' ? paperGeo : cardGeo, glowMat);
-        item.position.y = 0.74;
+        item.position.y = 0.76;
         group.add(table, item);
       }
 
@@ -327,10 +351,10 @@ export class FactoryWorld {
   }
 
   public detectSector(pos: Vec3): SectorId {
-    if (pos.z > -26) return 'sector1';
-    if (pos.z > -68) return 'sector2';
-    if (pos.z > -112) return 'sector3';
-    if (pos.z > -154) return 'sector4';
+    if (pos.z > -102) return 'sector1';
+    if (pos.z > -196) return 'sector2';
+    if (pos.z > -278) return 'sector3';
+    if (pos.z > -356) return 'sector4';
     return 'sector5';
   }
 
@@ -344,13 +368,15 @@ export class FactoryWorld {
     const currentSector = this.detectSector(playerPos);
     state.currentSector = currentSector;
 
-    // Zone visibility culling: only render current sector & immediate neighbors for mobile FPS!
+    // Zone visibility culling: render active hall + immediate connected sectors for mobile FPS
     const order: SectorId[] = ['sector1', 'sector2', 'sector3', 'sector4', 'sector5'];
     const curIdx = order.indexOf(currentSector);
     for (let i = 0; i < order.length; i++) {
       const grp = this.sectorGroups.get(order[i]);
       if (grp) grp.visible = Math.abs(i - curIdx) <= 1;
     }
+
+    this.megaStructure.update(timeSec);
 
     // Factory Memory dynamic geometry flags
     for (const b of this.boxes) {
@@ -361,7 +387,7 @@ export class FactoryWorld {
       if (b.collider) b.collider.enabled = visible;
     }
 
-    // Interactables conditional visibility & subtle pulse
+    // Interactables conditional visibility
     for (const it of this.interactables) {
       if (it.def.showWhenFlag && !state.flags[it.def.showWhenFlag]) {
         it.group.visible = false;
@@ -370,7 +396,7 @@ export class FactoryWorld {
       }
       if (it.glowMat && it.def.prop === 'pedestal') {
         const isLit = state.pedestalOrder.includes(it.def.id) || state.flags[it.def.id];
-        it.glowMat.emissiveIntensity = isLit ? 2.4 : 1.0 + Math.sin(timeSec * 3.0) * 0.25;
+        it.glowMat.emissiveIntensity = isLit ? 2.5 : 1.0 + Math.sin(timeSec * 3.0) * 0.25;
       }
     }
 
@@ -394,7 +420,7 @@ export class FactoryWorld {
       d.stripMat.emissive.setHex(unlocked ? 0x2bffa8 : d.def.accent === 'cyan' ? 0x38bdf8 : 0xf59e0b);
     }
 
-    // Moving Platforms (Sector 02 Maintenance Lift)
+    // Moving Platforms (Sector 02 Maintenance Elevator)
     for (const p of this.platforms) {
       const active = Boolean(state.flags[p.def.activeFlag]);
       if (active) {
@@ -432,28 +458,50 @@ export class FactoryWorld {
       physics.updateBoxCenter(p.collider, p.pos, p.def.size);
     }
 
-    // Animated Conveyor Capsules (Line A always moves slowly, Line B runs when lineBActive)
-    for (const c of this.conveyorCapsules) {
-      const speed = c.line === 'A' ? 1.15 : state.flags.lineBActive ? 1.55 : 0;
-      c.offset = (c.offset + dt * speed) % 18;
-      c.mesh.position.z = c.baseZ - c.offset;
+    // Update 32 Instanced Conveyor Capsules across 4 assembly lines (rising over Central Cross-Aisle)
+    if (this.capsuleBodyInstanced && this.capsuleCapInstanced && this.sectorGroups.get('sector1')?.visible) {
+      for (let i = 0; i < this.capsuleSpecs.length; i++) {
+        const c = this.capsuleSpecs[i];
+        const speed = c.line === 'B' ? (state.flags.lineBActive ? 2.2 : 0) : 1.45;
+        c.offset = (c.offset + dt * speed) % 52;
+        const zPos = -10 - c.offset;
+        // Lift over the Central Cross-Aisle transfer arch (z in [-36, -28])
+        let yBase = 1.52;
+        if (zPos < -27.5 && zPos > -36.5) {
+          const t = Math.sin(((zPos + 36.5) / 9.0) * Math.PI);
+          yBase = 1.52 + t * 3.4;
+        }
+
+        this.dummy.position.set(c.x, yBase, zPos);
+        this.dummy.rotation.set(0, 0, 0);
+        this.dummy.scale.set(1, 1, 1);
+        this.dummy.updateMatrix();
+        this.capsuleBodyInstanced.setMatrixAt(i, this.dummy.matrix);
+
+        this.dummy.position.set(c.x, yBase + 0.44, zPos);
+        this.dummy.updateMatrix();
+        this.capsuleCapInstanced.setMatrixAt(i, this.dummy.matrix);
+      }
+      this.capsuleBodyInstanced.instanceMatrix.needsUpdate = true;
+      this.capsuleCapInstanced.instanceMatrix.needsUpdate = true;
     }
 
-    // Animated Turbines (faster once powerGridRestored)
-    const turbSpeed = state.flags.powerGridRestored ? 4.2 : 0.65;
+    // Animated Turbines
+    const turbSpeed = state.flags.powerGridRestored ? 4.4 : 0.7;
     for (const t of this.turbines) {
       t.rotation.y += dt * turbSpeed;
     }
 
-    // Core Resonator Rings (slows smoothly once loopBroken)
-    const ringSpeed = state.flags.loopBroken ? 0.15 : 1.1;
+    // Core Resonator Rings
+    const ringSpeed = state.flags.loopBroken ? 0.14 : 1.0;
     for (let i = 0; i < this.coreRings.length; i++) {
-      this.coreRings[i].rotation.z += dt * ringSpeed * (i % 2 === 0 ? 1 : -1.3);
+      this.coreRings[i].rotation.z += dt * ringSpeed * (i % 2 === 0 ? 1 : -1.25);
     }
 
-    // Nearest active lights for mobile GPU budget
     const activeLights = WORLD_LIGHTS.filter(
-      (l) => (!l.requireFlag || state.flags[l.requireFlag]) && (l.sector === currentSector || Math.abs(order.indexOf(l.sector) - curIdx) <= 1)
+      (l) =>
+        (!l.requireFlag || state.flags[l.requireFlag]) &&
+        (l.sector === currentSector || Math.abs(order.indexOf(l.sector) - curIdx) <= 1)
     ).sort((a, b) => {
       const da = Math.hypot(a.pos.x - playerPos.x, a.pos.z - playerPos.z);
       const db = Math.hypot(b.pos.x - playerPos.x, b.pos.z - playerPos.z);
@@ -484,11 +532,11 @@ export class FactoryWorld {
       const dy = it.def.pos.y - playerPos.y;
       const dz = it.def.pos.z - playerPos.z;
       const dist = Math.hypot(dx, dz);
-      const maxR = it.def.radius ?? 2.6;
+      const maxR = it.def.radius ?? 2.8;
       if (dist > maxR || Math.abs(dy) > 1.8) continue;
 
       const dot = dist > 0.2 ? (dx * fwdX + dz * fwdZ) / dist : 1;
-      if (dot < -0.25 && dist > 1.1) continue;
+      if (dot < -0.25 && dist > 1.2) continue;
 
       const score = dist - dot * 0.9;
       if (!best || score < best.score) {
@@ -507,12 +555,15 @@ export class FactoryWorld {
     while (this.root.children.length > 0) {
       this.root.remove(this.root.children[0]);
     }
+    this.megaStructure.clear();
     this.sectorGroups.clear();
     this.boxes = [];
     this.doors = [];
     this.platforms = [];
     this.interactables = [];
-    this.conveyorCapsules = [];
+    this.capsuleBodyInstanced = null;
+    this.capsuleCapInstanced = null;
+    this.capsuleSpecs = [];
     this.turbines = [];
     this.coreRings = [];
     this.ownedGeometries.forEach((g) => g.dispose());

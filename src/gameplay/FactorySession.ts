@@ -99,8 +99,8 @@ export class FactorySession {
     this.paused = false;
     this.modalOpen = false;
     this.input.setEnabled(false);
-    this.player.reset({ x: 0, y: 2.0, z: 10.5 });
-    this.camera.snapTo(0.25, -0.22);
+    this.player.reset(SECTOR_INFO.sector1.spawnCheckpoint);
+    this.camera.snapTo(0.18, -0.18);
     this.startLoop();
   }
 

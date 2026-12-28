@@ -36,21 +36,21 @@ export class RendererPipeline {
     this.renderer.toneMappingExposure = 1.25;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x131922);
-    // Atmospheric industrial haze — keeps architecture readable without pitch-black horror fog
-    this.scene.fog = new THREE.FogExp2(0x131922, 0.011);
+    this.scene.background = new THREE.Color(0x111722);
+    // Subtle industrial haze tuned for 150m+ monumental hall sightlines
+    this.scene.fog = new THREE.FogExp2(0x111722, 0.0042);
 
-    this.camera = new THREE.PerspectiveCamera(68, 16 / 9, 0.12, 130);
+    this.camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.14, 420);
 
-    // Well-balanced industrial skylight + bounce so environments are legible and atmospheric
-    this.hemiLight = new THREE.HemisphereLight(0x9fb8d4, 0x3b352d, 1.15);
+    // Balanced overhead high-bay skylight + warm metallic floor bounce
+    this.hemiLight = new THREE.HemisphereLight(0xa6c0de, 0x3f372e, 1.25);
     this.scene.add(this.hemiLight);
 
-    this.dirLight = new THREE.DirectionalLight(0xffe9cc, 1.35);
-    this.dirLight.position.set(18, 32, 14);
+    this.dirLight = new THREE.DirectionalLight(0xffead2, 1.4);
+    this.dirLight.position.set(24, 48, 18);
     this.dirLight.shadow.camera.near = 2;
-    this.dirLight.shadow.camera.far = 90;
-    const s = 32;
+    this.dirLight.shadow.camera.far = 140;
+    const s = 54;
     this.dirLight.shadow.camera.left = -s;
     this.dirLight.shadow.camera.right = s;
     this.dirLight.shadow.camera.top = s;
@@ -58,13 +58,13 @@ export class RendererPipeline {
     this.dirLight.shadow.bias = -0.0007;
     this.scene.add(this.dirLight);
 
-    // Subtle personal helmet/chest work-lamp (warm neutral, never blinding)
-    this.playerWorkLight = new THREE.PointLight(0xeef6ff, 0.9, 14, 1.4);
+    // Subtle personal helmet/chest work-lamp
+    this.playerWorkLight = new THREE.PointLight(0xeef6ff, 0.95, 18, 1.35);
     this.scene.add(this.playerWorkLight);
 
-    // Pool of 4 reusable sector point lights
+    // Pool of 4 reusable sector point lights (larger industrial throw radius)
     for (let i = 0; i < 4; i++) {
-      const pl = new THREE.PointLight(0xffb454, 1.5, 22, 1.35);
+      const pl = new THREE.PointLight(0xffb454, 2.2, 46, 1.25);
       pl.visible = false;
       this.scene.add(pl);
       this.sectorLights.push(pl);
@@ -81,7 +81,7 @@ export class RendererPipeline {
       this.renderer.shadowMap.enabled = false;
       this.dirLight.castShadow = false;
       this.playerWorkLight.visible = true;
-      this.scene.fog = new THREE.FogExp2(0x131922, 0.01);
+      this.scene.fog = new THREE.FogExp2(0x111722, 0.0038);
     } else if (preset === 'medium') {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -90,7 +90,7 @@ export class RendererPipeline {
       this.dirLight.shadow.map?.dispose();
       this.dirLight.shadow.map = null;
       this.playerWorkLight.visible = true;
-      this.scene.fog = new THREE.FogExp2(0x131922, 0.011);
+      this.scene.fog = new THREE.FogExp2(0x111722, 0.0042);
     } else {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -99,7 +99,7 @@ export class RendererPipeline {
       this.dirLight.shadow.map?.dispose();
       this.dirLight.shadow.map = null;
       this.playerWorkLight.visible = true;
-      this.scene.fog = new THREE.FogExp2(0x131922, 0.012);
+      this.scene.fog = new THREE.FogExp2(0x111722, 0.0045);
     }
 
     this.updatePixelRatio();
