@@ -1,4 +1,4 @@
-import { Vec3 } from '../types/factory';
+import { LadderDef, Vec3 } from '../types/factory';
 
 export interface ColliderBox {
   id: string;
@@ -23,9 +23,26 @@ export interface MoveResult {
 
 export class PhysicsWorld {
   public colliders: ColliderBox[] = [];
+  public ladders: LadderDef[] = [];
 
   public clear(): void {
     this.colliders.length = 0;
+    this.ladders.length = 0;
+  }
+
+  public addLadder(ladder: LadderDef): void {
+    this.ladders.push(ladder);
+  }
+
+  public findNearbyLadder(pos: Vec3): LadderDef | null {
+    for (let i = 0; i < this.ladders.length; i++) {
+      const l = this.ladders[i];
+      const dist = Math.hypot(pos.x - l.pos.x, pos.z - l.pos.z);
+      if (dist <= 0.95 && pos.y >= l.pos.y - 0.5 && pos.y <= l.topY + 0.4) {
+        return l;
+      }
+    }
+    return null;
   }
 
   public addBox(

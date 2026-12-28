@@ -60,7 +60,6 @@ export interface WorldBoxDef {
   mat: BlockMaterialKind;
   solid?: boolean;
   castShadow?: boolean;
-  /** Optional Factory Memory condition: block only appears or disappears based on flag */
   showWhenFlag?: string;
   hideWhenFlag?: string;
 }
@@ -71,9 +70,7 @@ export interface WorldDoorDef {
   pos: Vec3;
   size: Vec3;
   openOffset: Vec3;
-  /** Condition expression key evaluated by WorldState */
   unlockFlag: string;
-  /** Optional label shown when locked */
   lockedMessage: string;
   accent?: 'cyan' | 'amber' | 'green';
   hasFrame?: boolean;
@@ -89,6 +86,66 @@ export interface WorldPlatformDef {
   speed: number;
   pauseTime?: number;
   activeFlag: string;
+}
+
+export interface LadderDef {
+  id: string;
+  sector: SectorId;
+  pos: Vec3; // base center x, y, z
+  topY: number;
+  facingYaw: number; // direction player faces when climbing
+}
+
+export type MachineKind =
+  | 'press'
+  | 'cnc'
+  | 'welder'
+  | 'compressor'
+  | 'pump'
+  | 'fan'
+  | 'packager'
+  | 'sorter'
+  | 'inspector';
+
+export type MachineOperatingState =
+  | 'IDLE'
+  | 'STARTING'
+  | 'OPERATING'
+  | 'PROCESSING'
+  | 'PAUSED'
+  | 'MALFUNCTION'
+  | 'MAINTENANCE'
+  | 'SHUTDOWN';
+
+export interface MachineDef {
+  id: string;
+  sector: SectorId;
+  kind: MachineKind;
+  pos: Vec3;
+  rotY?: number;
+  requireFlag?: string;
+  malfunctionUntilFlag?: string;
+}
+
+export type VehicleKind = 'forklift' | 'agv' | 'rail_carrier';
+
+export interface VehicleRouteDef {
+  id: string;
+  sector: SectorId;
+  kind: VehicleKind;
+  waypoints: Vec3[];
+  speed: number;
+  requireFlag?: string;
+}
+
+export type AutomationAlertState = 'PATROL' | 'SUSPICIOUS' | 'TRACKING' | 'ALERT';
+
+export interface InspectionDroneDef {
+  id: string;
+  sector: SectorId;
+  waypoints: Vec3[];
+  speed: number;
+  detectionRadius: number;
 }
 
 export interface InteractableDef {
@@ -107,14 +164,12 @@ export interface InteractableDef {
     | 'pedestal'
     | 'crate_valve'
     | 'core_lever'
-    | 'secret';
+    | 'secret'
+    | 'telemetry';
   prompt: string;
-  /** Optional clue ID unlocked upon interaction */
   clueId?: string;
-  /** Flag required before interaction works */
   requireFlag?: string;
   requireMessage?: string;
-  /** Visual prop kind */
   prop?: 'terminal' | 'capsule' | 'paper' | 'tape' | 'card' | 'lever' | 'pedestal' | 'valve';
   accentColor?: number;
   rotY?: number;

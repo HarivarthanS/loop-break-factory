@@ -185,6 +185,7 @@ export class FactorySession {
     let jumpQueued = snap.jumpPressed;
     let lastSpeed = 0;
     let lastRunning = false;
+    let lastOnLadder = false;
 
     while (this.accumulator >= FIXED_DT) {
       const stepRes = this.player.step(
@@ -202,14 +203,27 @@ export class FactorySession {
       jumpQueued = false;
       lastSpeed = stepRes.speed;
       lastRunning = stepRes.isRunning;
+      lastOnLadder = stepRes.onLadder;
       this.accumulator -= FIXED_DT;
     }
 
-    this.audio.tick(dt, lastSpeed, this.player.grounded, lastRunning);
+    this.audio.tick(dt, lastSpeed, this.player.grounded, lastRunning, lastOnLadder);
 
     const wRes = this.world.update(this.player.pos, this.logic.state, this.physics, dt, this.simTime);
     if (wRes.openedDoor) {
       this.audio.playDoorHydraulic();
+    }
+    if (wRes.simEvents.pressImpactDist !== null) {
+      this.audio.playHydraulicImpact(wRes.simEvents.pressImpactDist);
+    }
+    if (wRes.simEvents.vehicleHornDist !== null) {
+      this.audio.playVehicleHorn(wRes.simEvents.vehicleHornDist);
+      this.showToast('AUTONOMOUS VEHICLE YIELDING — CLEAR AISLE', 1.5);
+    }
+    if (wRes.simEvents.droneAlerted) {
+      this.audio.playDroneAlert();
+      this.haptic(25);
+      this.showToast('INSPECTION DRONE ALERT // UNAUTHORIZED SUBJECT', 2.0);
     }
 
     if (wRes.currentSector !== this.lastSector) {
@@ -265,6 +279,24 @@ export class FactorySession {
       this.setModalOpen(true);
       this.callbacks.onClueModal(res.clue);
       if (res.toast) this.showToast(res.toast, 2.0);
+      this.emitHud(true);
+    } else if (res.type === 'telemetry') {
+      this.audio.playClueFound();
+      this.haptic(16);
+      this.setModalOpen(true);
+      const liveMetrics = this.world.simulation.getTelemetrySummary();
+      const baseClue = res.clue ?? {
+        id: 'live_telemetry',
+        sector: this.lastSector,
+        category: 'TERMINAL' as const,
+        title: 'LIVE PLANT TELEMETRY',
+        subtitle: 'Sub-Level 09 Automated Logistics Monitor',
+        body: '',
+      };
+      this.callbacks.onClueModal({
+        ...baseClue,
+        body: `${liveMetrics}${baseClue.body ? `\n\n${baseClue.body}` : ''}`,
+      });
       this.emitHud(true);
     } else if (res.type === 'open_keypad') {
       this.audio.playInteractChime();

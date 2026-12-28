@@ -10,14 +10,20 @@ import {
   WorldDoorDef,
   WorldPlatformDef,
 } from '../types/factory';
+import { FactorySimulation, SimulationStepEvents } from './FactorySimulation';
+import { LivingEcosystemBuilder } from './LivingEcosystemBuilder';
 import { MegaStructureBuilder } from './MegaStructureBuilder';
 import {
   SECTOR_INFO,
   WORLD_BOXES,
   WORLD_DOORS,
+  WORLD_DRONES,
   WORLD_INTERACTABLES,
+  WORLD_LADDERS,
   WORLD_LIGHTS,
+  WORLD_MACHINES,
   WORLD_PLATFORMS,
+  WORLD_VEHICLES,
 } from './factoryWorldData';
 
 interface DoorRuntime {
@@ -52,8 +58,10 @@ interface InteractableRuntime {
 
 export class FactoryWorld {
   public readonly root = new THREE.Group();
+  public readonly simulation = new FactorySimulation();
   private sectorGroups = new Map<SectorId, THREE.Group>();
   private megaStructure = new MegaStructureBuilder();
+  private livingEcosystem = new LivingEcosystemBuilder();
 
   private boxes: BoxRuntime[] = [];
   private doors: DoorRuntime[] = [];
@@ -86,6 +94,20 @@ export class FactoryWorld {
     // Build instanced mega-architecture (beams, trusses, pipes, cranes, robotic arms, silhouettes)
     this.megaStructure.build(assets);
     this.root.add(this.megaStructure.root);
+
+    // Initialize dynamic factory simulation + living ecosystem visuals + climbable ladders
+    for (const l of WORLD_LADDERS) {
+      physics.addLadder(l);
+    }
+    this.simulation.init(WORLD_MACHINES, WORLD_VEHICLES, WORLD_DRONES);
+    this.livingEcosystem.build(
+      assets,
+      this.simulation.machines,
+      this.simulation.vehicles,
+      this.simulation.drones,
+      WORLD_LADDERS
+    );
+    this.root.add(this.livingEcosystem.root);
 
     const unitBox = new THREE.BoxGeometry(1, 1, 1);
     this.ownedGeometries.push(unitBox);
@@ -364,7 +386,12 @@ export class FactoryWorld {
     physics: PhysicsWorld,
     dt: number,
     timeSec: number
-  ): { currentSector: SectorId; nearbyLights: typeof WORLD_LIGHTS; openedDoor: boolean } {
+  ): {
+    currentSector: SectorId;
+    nearbyLights: typeof WORLD_LIGHTS;
+    openedDoor: boolean;
+    simEvents: SimulationStepEvents;
+  } {
     const currentSector = this.detectSector(playerPos);
     state.currentSector = currentSector;
 
@@ -377,6 +404,14 @@ export class FactoryWorld {
     }
 
     this.megaStructure.update(timeSec);
+    const simEvents = this.simulation.step(dt, playerPos, state);
+    this.livingEcosystem.sync(
+      this.simulation.machines,
+      this.simulation.vehicles,
+      this.simulation.drones,
+      this.simulation.metrics,
+      timeSec
+    );
 
     // Factory Memory dynamic geometry flags
     for (const b of this.boxes) {
@@ -465,7 +500,6 @@ export class FactoryWorld {
         const speed = c.line === 'B' ? (state.flags.lineBActive ? 2.2 : 0) : 1.45;
         c.offset = (c.offset + dt * speed) % 52;
         const zPos = -10 - c.offset;
-        // Lift over the Central Cross-Aisle transfer arch (z in [-36, -28])
         let yBase = 1.52;
         if (zPos < -27.5 && zPos > -36.5) {
           const t = Math.sin(((zPos + 36.5) / 9.0) * Math.PI);
@@ -512,6 +546,7 @@ export class FactoryWorld {
       currentSector,
       nearbyLights: activeLights,
       openedDoor,
+      simEvents,
     };
   }
 
@@ -556,6 +591,7 @@ export class FactoryWorld {
       this.root.remove(this.root.children[0]);
     }
     this.megaStructure.clear();
+    this.livingEcosystem.clear();
     this.sectorGroups.clear();
     this.boxes = [];
     this.doors = [];

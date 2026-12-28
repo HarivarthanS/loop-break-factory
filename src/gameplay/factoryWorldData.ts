@@ -1,9 +1,13 @@
 import {
   BlockMaterialKind,
+  InspectionDroneDef,
   InteractableDef,
+  LadderDef,
   LightDef,
+  MachineDef,
   SectorId,
   Vec3,
+  VehicleRouteDef,
   WorldBoxDef,
   WorldDoorDef,
   WorldPlatformDef,
@@ -141,6 +145,10 @@ export const WORLD_BOXES: WorldBoxDef[] = [
   { id: 's1_mezz', sector: 'sector1', pos: { x: 0, y: 5.75, z: 17 }, size: { x: 88, y: 0.5, z: 14 }, mat: 'grate' },
   { id: 's1_mezz_rail_L', sector: 'sector1', pos: { x: 16, y: 6.28, z: 10.1 }, size: { x: 40, y: 0.55, z: 0.14 }, mat: 'hazard' },
   { id: 's1_mezz_rail_R', sector: 'sector1', pos: { x: -28, y: 6.28, z: 10.1 }, size: { x: 32, y: 0.55, z: 0.14 }, mat: 'hazard' },
+  // Elevated West Pipe & Crane Maintenance Catwalk (y = 6.0m, z: -56 .. +10)
+  { id: 's1_catwalk_W', sector: 'sector1', pos: { x: -26.5, y: 5.75, z: -23 }, size: { x: 3.6, y: 0.5, z: 66 }, mat: 'grate' },
+  // Elevated East Shipping Warehouse Bridge (y = 6.0m, z: -64 .. +10)
+  { id: 's1_catwalk_E', sector: 'sector1', pos: { x: 31.5, y: 5.75, z: -27 }, size: { x: 3.6, y: 0.5, z: 74 }, mat: 'grate' },
   // Wide multi-flight stairs down from 6.0m Overlook to 0.0m Production Floor
   ...makeStairs('s1_stairs', 'sector1', -8.0, 10.0, -4.0, 4.4, 6.0, 0.0, 24, 'grate'),
 
@@ -414,6 +422,26 @@ export const WORLD_INTERACTABLES: InteractableDef[] = [
     accentColor: 0x38bdf8,
   },
   {
+    id: 's1_prod_telemetry',
+    sector: 'sector1',
+    pos: { x: -3.5, y: 0, z: -8.0 },
+    kind: 'telemetry',
+    prompt: 'INSPECT PRODUCTION LINE TELEMETRY',
+    clueId: 's1_telemetry_anomaly',
+    prop: 'terminal',
+    accentColor: 0x38bdf8,
+  },
+  {
+    id: 's1_warehouse_log',
+    sector: 'sector1',
+    pos: { x: 32.0, y: 0, z: -42.0 },
+    kind: 'telemetry',
+    prompt: 'CHECK WAREHOUSE DISTRIBUTION LOG',
+    clueId: 's1_warehouse_mystery',
+    prop: 'terminal',
+    accentColor: 0xf59e0b,
+  },
+  {
     id: 's1_secret_tape',
     sector: 'sector1',
     pos: { x: -23.0, y: 6.0, z: 18.0 },
@@ -444,6 +472,15 @@ export const WORLD_INTERACTABLES: InteractableDef[] = [
     prompt: 'ENABLE TURBINE MAINTENANCE LIFT',
     prop: 'lever',
     accentColor: 0xf59e0b,
+  },
+  {
+    id: 's2_pump_telemetry',
+    sector: 'sector2',
+    pos: { x: 28.0, y: 0, z: -122.0 },
+    kind: 'telemetry',
+    prompt: 'INSPECT COOLANT PUMP & SPARES LOG',
+    prop: 'terminal',
+    accentColor: 0x38bdf8,
   },
   {
     id: 's2_mara_tape',
@@ -651,6 +688,151 @@ export const WORLD_INTERACTABLES: InteractableDef[] = [
     requireMessage: 'ALIGN ALL 3 HARMONIC PHASE PYLONS AROUND THE CORE',
     prop: 'lever',
     accentColor: 0x2bffa8,
+  },
+];
+
+export const WORLD_LADDERS: LadderDef[] = [
+  // Sector 01: Floor -> West Maintenance Catwalk (6.0m)
+  { id: 'LAD_S1_WEST', sector: 'sector1', pos: { x: -24.5, y: 0, z: -10.0 }, topY: 6.0, facingYaw: Math.PI / 2 },
+  // Sector 01: Shipping Floor -> East Shipping Overhead Bridge (6.0m)
+  { id: 'LAD_S1_EAST', sector: 'sector1', pos: { x: 29.5, y: 0, z: -32.0 }, topY: 6.0, facingYaw: -Math.PI / 2 },
+  // Sector 02: Turbine Hall Floor -> Elevated Substation Skywalk (5.4m)
+  { id: 'LAD_S2_CAT', sector: 'sector2', pos: { x: -16.2, y: 0, z: -152.0 }, topY: 5.4, facingYaw: -Math.PI / 2 },
+];
+
+export const WORLD_MACHINES: MachineDef[] = [
+  // Sector 01: Processing Presses (Line A press flashes MALFUNCTION until shunt cleared!)
+  { id: 'M_PRESS_A', sector: 'sector1', kind: 'press', pos: { x: -10.0, y: 0, z: -20.0 }, malfunctionUntilFlag: 'shuntCleared' },
+  { id: 'M_PRESS_C', sector: 'sector1', kind: 'press', pos: { x: -20.0, y: 0, z: -20.0 } },
+  { id: 'M_CNC_1', sector: 'sector1', kind: 'cnc', pos: { x: -24.0, y: 0, z: -36.0 } },
+  { id: 'M_CNC_2', sector: 'sector1', kind: 'cnc', pos: { x: -24.0, y: 0, z: -50.0 } },
+  { id: 'M_WELDER_B', sector: 'sector1', kind: 'welder', pos: { x: 6.0, y: 0, z: -22.0 }, requireFlag: 'lineBActive' },
+  { id: 'M_INSP_A', sector: 'sector1', kind: 'inspector', pos: { x: -10.0, y: 0, z: -58.0 } },
+  { id: 'M_INSP_B', sector: 'sector1', kind: 'inspector', pos: { x: 6.0, y: 0, z: -58.0 }, requireFlag: 'lineBActive' },
+  { id: 'M_PACK_1', sector: 'sector1', kind: 'packager', pos: { x: 16.0, y: 0, z: -58.0 }, requireFlag: 'powerGridRestored' },
+  { id: 'M_SORT_1', sector: 'sector1', kind: 'sorter', pos: { x: 16.0, y: 0, z: -42.0 } },
+  { id: 'M_FAN_S1', sector: 'sector1', kind: 'fan', pos: { x: 0, y: 18.0, z: -74.0 } },
+
+  // Sector 02: Compressors, Pumps & Ventilation Fans
+  { id: 'M_COMP_1', sector: 'sector2', kind: 'compressor', pos: { x: 6.0, y: 0, z: -120.0 } },
+  { id: 'M_PUMP_1', sector: 'sector2', kind: 'pump', pos: { x: 6.0, y: 0, z: -132.0 } },
+  { id: 'M_FAN_S2', sector: 'sector2', kind: 'fan', pos: { x: 0, y: 20.0, z: -194.0 } },
+
+  // Sector 03 & 05: Cleanroom Scanners & Core Cooling Pumps
+  { id: 'M_INSP_S3', sector: 'sector3', kind: 'inspector', pos: { x: 0, y: 0, z: -238.0 } },
+  { id: 'M_PUMP_S5A', sector: 'sector5', kind: 'pump', pos: { x: -24.0, y: -12.0, z: -416.0 } },
+  { id: 'M_PUMP_S5B', sector: 'sector5', kind: 'pump', pos: { x: 24.0, y: -12.0, z: -416.0 } },
+];
+
+export const WORLD_VEHICLES: VehicleRouteDef[] = [
+  // Forklift 1: Finished Goods & Distribution Warehouse (Sector 01 NE)
+  {
+    id: 'VEH_FORK_PROD',
+    sector: 'sector1',
+    kind: 'forklift',
+    speed: 3.1,
+    waypoints: [
+      { x: 22.0, y: 0, z: -60.0 },
+      { x: 31.0, y: 0, z: -60.0 },
+      { x: 31.0, y: 0, z: -38.0 },
+      { x: 22.0, y: 0, z: -38.0 },
+    ],
+  },
+  // Forklift 2: Raw & Component Warehouse (Sector 01 West)
+  {
+    id: 'VEH_FORK_RAW',
+    sector: 'sector1',
+    kind: 'forklift',
+    speed: 2.8,
+    waypoints: [
+      { x: -30.0, y: 0, z: -58.0 },
+      { x: -30.0, y: 0, z: -4.0 },
+      { x: -26.0, y: 0, z: -4.0 },
+      { x: -26.0, y: 0, z: -58.0 },
+    ],
+  },
+  // AGV 1: Central Cross-Aisle Material Transporter
+  {
+    id: 'VEH_AGV_S1',
+    sector: 'sector1',
+    kind: 'agv',
+    speed: 3.4,
+    waypoints: [
+      { x: -22.0, y: 0, z: -32.0 },
+      { x: 26.0, y: 0, z: -32.0 },
+    ],
+  },
+  // Rail Carrier: Heavy Abyssal Receiving Track (West Sector 01)
+  {
+    id: 'VEH_RAIL_S1',
+    sector: 'sector1',
+    kind: 'rail_carrier',
+    speed: 4.0,
+    waypoints: [
+      { x: -39.5, y: 0, z: 6.0 },
+      { x: -39.5, y: 0, z: -66.0 },
+    ],
+  },
+  // AGV 2: Sector 02 Heavy Spare Parts Carrier
+  {
+    id: 'VEH_AGV_S2',
+    sector: 'sector2',
+    kind: 'agv',
+    speed: 3.0,
+    waypoints: [
+      { x: 28.0, y: 0, z: -114.0 },
+      { x: 28.0, y: 0, z: -146.0 },
+    ],
+  },
+  // AGV 3: Sector 04 Citadel Data Cartridge Shuttle
+  {
+    id: 'VEH_AGV_S4',
+    sector: 'sector4',
+    kind: 'agv',
+    speed: 3.2,
+    waypoints: [
+      { x: -6.0, y: 0, z: -292.0 },
+      { x: 6.0, y: 0, z: -292.0 },
+      { x: 6.0, y: 0, z: -332.0 },
+      { x: -6.0, y: 0, z: -332.0 },
+    ],
+  },
+];
+
+export const WORLD_DRONES: InspectionDroneDef[] = [
+  {
+    id: 'DRONE_S1_NORTH',
+    sector: 'sector1',
+    speed: 2.8,
+    detectionRadius: 9.0,
+    waypoints: [
+      { x: -16.0, y: 3.4, z: -66.0 },
+      { x: 16.0, y: 3.4, z: -66.0 },
+    ],
+  },
+  {
+    id: 'DRONE_S3_LAB',
+    sector: 'sector3',
+    speed: 2.6,
+    detectionRadius: 8.5,
+    waypoints: [
+      { x: -10.0, y: 3.4, z: -224.0 },
+      { x: 10.0, y: 3.4, z: -224.0 },
+      { x: 10.0, y: 3.4, z: -256.0 },
+      { x: -10.0, y: 3.4, z: -256.0 },
+    ],
+  },
+  {
+    id: 'DRONE_S4_CITADEL',
+    sector: 'sector4',
+    speed: 3.0,
+    detectionRadius: 9.5,
+    waypoints: [
+      { x: -9.0, y: 3.6, z: -300.0 },
+      { x: 9.0, y: 3.6, z: -300.0 },
+      { x: 9.0, y: 3.6, z: -334.0 },
+      { x: -9.0, y: 3.6, z: -334.0 },
+    ],
   },
 ];
 

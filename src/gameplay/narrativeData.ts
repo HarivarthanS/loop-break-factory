@@ -35,6 +35,22 @@ export const CLUE_DATABASE: Record<string, ClueDef> = {
     isSecret: true,
     body: '[AUDIO TRANSCRIPT]: "They told us we were building cryogenic shipping pods. Look at the serial numbers—mine is stamped with tomorrow’s date. If anyone finds this after the blackout, don’t trust the exit signs. The Director locked herself in Sub-Level 9."',
   },
+  s1_telemetry_anomaly: {
+    id: 's1_telemetry_anomaly',
+    sector: 'sector1',
+    category: 'TERMINAL',
+    title: 'AUTOMATED LINE TELEMETRY',
+    subtitle: 'Production Intake Terminal',
+    body: 'Continuous assembly active despite zero active shift rosters. Inspection Scanners report recurring unauthorized biometric resonances on outgoing units. Routing order stamped: INTERNAL TRANSFER — RESEARCH CLEANROOM.',
+  },
+  s1_warehouse_mystery: {
+    id: 's1_warehouse_mystery',
+    sector: 'sector1',
+    category: 'TERMINAL',
+    title: 'SHIPPING LEDGER DISCREPANCY',
+    subtitle: 'East Distribution Center',
+    body: 'Automated forklifts and AGVs have stacked pallets in Bay 04 for 1,412 consecutive days—yet External Freight Dispatch logs ZERO surface shipments. Every finished capsule is secretly redirected underground.',
+  },
 
   // === SECTOR 02: POWER DEPARTMENT ===
   s2_grid_log: {

@@ -7,6 +7,7 @@ export type InteractionResult =
   | { type: 'clue'; clue: ClueDef; toast?: string }
   | { type: 'open_keypad'; keypadId: 's1_bay_keypad' | 's4_director_keypad'; title: string; subtitle: string }
   | { type: 'open_circuit' }
+  | { type: 'telemetry'; clue?: ClueDef }
   | { type: 'finale'; cluesCount: number; secretsCount: number };
 
 export const BREAKER_VALUES = [45, 35, 25, 40] as const;
@@ -189,6 +190,10 @@ export class FactoryPuzzleLogic {
         return { type: 'finale', cluesCount, secretsCount };
       }
       default: {
+        if (def.kind === 'telemetry') {
+          const c = def.clueId ? this.unlockClue(def.clueId) : null;
+          return { type: 'telemetry', clue: c?.clue };
+        }
         if (def.clueId) {
           const res = this.unlockClue(def.clueId);
           if (res) {

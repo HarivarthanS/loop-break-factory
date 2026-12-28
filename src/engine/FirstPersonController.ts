@@ -15,6 +15,7 @@ export class FirstPersonController {
   public vel: Vec3 = { x: 0, y: 0, z: 0 };
   public grounded = false;
   public crouching = false;
+  public onLadder = false;
   public currentHeight = 1.68;
 
   public readonly halfWidth = 0.34;
@@ -40,6 +41,7 @@ export class FirstPersonController {
     this.vel.z = 0;
     this.grounded = false;
     this.crouching = false;
+    this.onLadder = false;
     this.currentHeight = this.standHeight;
     this.standingOnId = null;
     this.coyoteTimer = 0;
@@ -50,9 +52,48 @@ export class FirstPersonController {
     input: FirstPersonStepInput,
     physics: PhysicsWorld,
     dt: number
-  ): { jumped: boolean; landed: boolean; speed: number; isRunning: boolean } {
+  ): { jumped: boolean; landed: boolean; speed: number; isRunning: boolean; onLadder: boolean } {
     const wasGrounded = this.grounded;
     let jumped = false;
+
+    const ladder = physics.findNearbyLadder(this.pos);
+    if (ladder && (Math.abs(input.moveY) > 0.15 || this.onLadder) && !input.crouch) {
+      this.onLadder = true;
+      this.grounded = false;
+      this.standingOnId = null;
+      this.vel.x = (ladder.pos.x - this.pos.x) * 4.0;
+      this.vel.z = (ladder.pos.z - this.pos.z) * 4.0;
+      this.vel.y = input.moveY * 3.8;
+      this.pos.x += this.vel.x * dt;
+      this.pos.z += this.vel.z * dt;
+      this.pos.y += this.vel.y * dt;
+
+      if (this.pos.y >= ladder.topY + 0.05) {
+        // Step onto upper catwalk cleanly
+        this.pos.y = ladder.topY + 0.02;
+        this.pos.x -= Math.sin(ladder.facingYaw) * 0.55;
+        this.pos.z -= Math.cos(ladder.facingYaw) * 0.55;
+        this.onLadder = false;
+        this.vel.y = 0;
+      } else if (this.pos.y <= ladder.pos.y && input.moveY < -0.1) {
+        this.pos.y = ladder.pos.y;
+        this.onLadder = false;
+        this.vel.y = 0;
+      } else if (input.jumpPressed) {
+        this.onLadder = false;
+        this.vel.y = this.jumpVelocity * 0.85;
+        jumped = true;
+      }
+      return {
+        jumped,
+        landed: false,
+        speed: Math.abs(this.vel.y),
+        isRunning: false,
+        onLadder: this.onLadder,
+      };
+    } else {
+      this.onLadder = false;
+    }
 
     // Handle crouch & vent headroom safety
     if (input.crouch) {
@@ -124,6 +165,7 @@ export class FirstPersonController {
       landed: !wasGrounded && this.grounded,
       speed: horizSpeed,
       isRunning: isRunning && horizSpeed > 4.4,
+      onLadder: false,
     };
   }
 }

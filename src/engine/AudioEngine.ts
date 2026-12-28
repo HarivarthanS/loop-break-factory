@@ -194,14 +194,18 @@ export class AudioEngine {
     }
   }
 
-  public tick(dt: number, speed: number, grounded: boolean, isRunning: boolean): void {
-    // Footsteps
-    if (grounded && speed > 0.7) {
+  public tick(dt: number, speed: number, grounded: boolean, isRunning: boolean, onLadder = false): void {
+    // Footsteps & metallic ladder rungs
+    if ((grounded || onLadder) && speed > 0.7) {
       this.stepCooldown -= dt;
       if (this.stepCooldown <= 0) {
-        this.stepCooldown = isRunning ? 0.31 : 0.46;
-        const pitch = this.currentSector === 'sector3' ? 190 : 125;
-        this.playTone(pitch + Math.random() * 20, 58, 0.055, 'triangle', isRunning ? 0.14 : 0.09);
+        this.stepCooldown = onLadder ? 0.28 : isRunning ? 0.31 : 0.46;
+        if (onLadder) {
+          this.playTone(320 + Math.random() * 40, 180, 0.05, 'triangle', 0.14);
+        } else {
+          const pitch = this.currentSector === 'sector3' ? 190 : 125;
+          this.playTone(pitch + Math.random() * 20, 58, 0.055, 'triangle', isRunning ? 0.14 : 0.09);
+        }
       }
     } else {
       this.stepCooldown = 0.08;
@@ -216,6 +220,23 @@ export class AudioEngine {
         this.playTone(140, 95, 0.12, 'triangle', 0.04, 0.22);
       }
     }
+  }
+
+  public playHydraulicImpact(distance: number): void {
+    const atten = Math.max(0.05, 1 - distance / 46);
+    this.playTone(76, 36, 0.22, 'sawtooth', 0.18 * atten);
+    this.playTone(220, 95, 0.08, 'triangle', 0.12 * atten, 0.02);
+  }
+
+  public playVehicleHorn(distance: number): void {
+    const atten = Math.max(0.1, 1 - distance / 26);
+    this.playTone(440, 440, 0.11, 'square', 0.09 * atten);
+    this.playTone(440, 440, 0.11, 'square', 0.09 * atten, 0.16);
+  }
+
+  public playDroneAlert(): void {
+    this.playTone(720, 980, 0.16, 'sawtooth', 0.14);
+    this.playTone(980, 620, 0.2, 'sawtooth', 0.12, 0.17);
   }
 
   private playTone(
